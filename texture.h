@@ -48,6 +48,7 @@ class TextureResource : public Resource {
     std::string filename;
 
     GLenum colourFormat(SDL_Surface* surface);
+    SDL_Surface* loadSDLSurface();
 public:
     int w, h;
     GLenum target;

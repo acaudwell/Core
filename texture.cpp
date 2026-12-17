@@ -243,8 +243,33 @@ void TextureResource::reload() {
     load(true);
 }
 
-void TextureResource::load(bool reload) {
+SDL_Surface* TextureResource::loadSDLSurface() {
+    SDL_RWops *src = SDL_RWFromFile(filename.c_str(), "rb");
 
+    if (src==0) return 0;
+
+    SDL_Surface* surface = 0;
+
+    if (IMG_isPNG(src)) {
+        surface = IMG_LoadPNG_RW(src);
+
+        // Convert indexed PNG images to RGBA for OpenGL compatibility
+        if(surface != 0 && surface->format->palette && surface->format->BytesPerPixel == 1 && surface->format->palette->ncolors <= 256) {
+            SDL_Surface* converted = SDL_ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_RGBA32, 0);
+            SDL_FreeSurface(surface);
+            surface = converted;
+        }
+
+    } else if (IMG_isJPG(src)) {
+        surface = IMG_LoadJPG_RW(src);
+    }
+ 
+    SDL_RWclose(src);
+
+    return surface;
+}
+ 
+void TextureResource::load(bool reload) {
     if(textureid != 0) {
         if(!reload) return;
         debugLog("texture %d is being reloaded", textureid);
@@ -255,19 +280,9 @@ void TextureResource::load(bool reload) {
     if(!filename.empty()) {
         debugLog("creating texture from %s", filename.c_str());
 
-        surface = IMG_Load(filename.c_str());
+        surface = loadSDLSurface();
 
         if(surface==0) throw TextureException(filename);
-
-        // Convert indexed images to RGBA for OpenGL compatibility
-        if(surface->format->palette && surface->format->BytesPerPixel == 1 && surface->format->palette->ncolors <= 256) {
-            SDL_Surface* converted = SDL_ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_RGBA32, 0);
-            SDL_FreeSurface(surface);
-            surface = converted;
-            if(surface == 0) {
-                throw TextureException(filename);
-            }
-        }
 
         w = surface->w;
         h = surface->h;
